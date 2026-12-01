@@ -8,6 +8,22 @@
   --accent: #1f7a5a;
   --accent-soft: #e5f2ec;
   --danger: #b3412f;
+  --field: #ffffff;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141513;
+  --card: #1e1f1c;
+  --text: #ecebe6;
+  --muted: #a09f98;
+  --border: #34352f;
+  --accent: #4fbf92;
+  --accent-soft: #1c3229;
+  --danger: #e2735f;
+  --field: #262724;
+  --on-accent: #0f1a15;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -55,7 +71,7 @@ input {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--field);
   color: var(--text);
   width: 100%;
 }
@@ -73,12 +89,12 @@ button {
   cursor: pointer;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: #fff;
+  background: var(--field);
   color: var(--text);
   padding: 8px 14px;
 }
 button:hover { border-color: var(--accent); }
-button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button.primary { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
 button.icon { padding: 8px 12px; color: var(--muted); }
 button.icon:hover { color: var(--danger); border-color: var(--danger); }
@@ -99,3 +115,6 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .empty { color: var(--muted); font-size: 14px; }
 .note { color: var(--muted); font-size: 13px; }
+
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.theme-toggle { white-space: nowrap; }
