@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import ThemeToggle from "./ThemeToggle";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { useUser } from "@/lib/useUser";
 
 type Person = { id: number; name: string };
 
@@ -22,7 +24,13 @@ function splitCents(total: number, n: number) {
   return Array.from({ length: n }, (_, i) => base + (i < remainder ? 1 : 0));
 }
 
+
 export default function Home() {
+  const user = useUser();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  // Snapshot of the inputs at the last successful save.
+  const [savedKey, setSavedKey] = useState<string | null>(null);
   const [bill, setBill] = useState("");
   const [taxPercent, setTaxPercent] = useState("");
   const [tipPercent, setTipPercent] = useState(18);
@@ -41,6 +49,35 @@ export default function Home() {
   const totalCents = billCents + taxCents + tipCents;
   const shares = people.length > 0 ? splitCents(totalCents, people.length) : [];
 
+  const canSave = billCents > 0 && people.length > 0;
+  const currentKey = JSON.stringify([billCents, taxCents, tipCents, people]);
+  const isSaved = savedKey === currentKey;
+
+  const save = async () => {
+    setSaving(true);
+    setSaveError("");
+    const { error } = await createClient()
+      .from("splits")
+      .insert({
+        bill_cents: billCents,
+        tax_percent: toNumber(taxPercent),
+        tip_percent: tipRate,
+        tax_cents: taxCents,
+        tip_cents: tipCents,
+        total_cents: totalCents,
+        people: people.map((person, i) => ({
+          name: person.name.trim() || `Person ${i + 1}`,
+          amount_cents: shares[i],
+        })),
+      });
+    setSaving(false);
+    if (error) {
+      setSaveError(error.message);
+    } else {
+      setSavedKey(currentKey);
+    }
+  };
+
   const addPerson = () => {
     setPeople([...people, { id: nextId, name: "" }]);
     setNextId(nextId + 1);
@@ -53,6 +90,7 @@ export default function Home() {
     setPeople(people.map((p) => (p.id === id ? { ...p, name } : p)));
 
   const reset = () => {
+    setSaveError("");
     setBill("");
     setTaxPercent("");
     setTipPercent(18);
@@ -71,7 +109,6 @@ export default function Home() {
           <h1>Bill Splitter</h1>
           <p>Enter the bill, pick a tip, and see what everyone owes.</p>
         </div>
-        <ThemeToggle />
       </header>
 
       <section className="card">
@@ -206,9 +243,35 @@ export default function Home() {
           </>
         )}
 
-        <button type="button" onClick={reset}>
-          Start over
-        </button>
+        <div className="actions">
+          {user ? (
+            <button
+              type="button"
+              className="active"
+              onClick={save}
+              disabled={!canSave || saving || isSaved}
+            >
+              {saving ? "Saving…" : isSaved ? "Saved ✓" : "Save to history"}
+            </button>
+          ) : user === null ? (
+            <Link href="/login?next=/" className="button-link">
+              Log in to save
+            </Link>
+          ) : null}
+          <button type="button" onClick={reset}>
+            Start over
+          </button>
+        </div>
+        {isSaved && (
+          <p className="note">
+            Saved. <Link href="/history">View history →</Link>
+          </p>
+        )}
+        {saveError && (
+          <p className="error" role="alert">
+            Couldn’t save: {saveError}
+          </p>
+        )}
       </section>
     </main>
   );
