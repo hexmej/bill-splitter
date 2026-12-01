@@ -1,69 +1,211 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useState } from "react";
+
+type Person = { id: number; name: string };
+
+const TIP_PRESETS = [0, 15, 18, 20, 25];
+
+const fmt = (cents: number) =>
+  (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+function toNumber(value: string) {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// Split a total (in cents) into n parts that add up exactly.
+function splitCents(total: number, n: number) {
+  const base = Math.floor(total / n);
+  const remainder = total - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < remainder ? 1 : 0));
+}
 
 export default function Home() {
+  const [bill, setBill] = useState("");
+  const [taxPercent, setTaxPercent] = useState("");
+  const [tipPercent, setTipPercent] = useState(18);
+  const [customTip, setCustomTip] = useState("");
+  const [people, setPeople] = useState<Person[]>([
+    { id: 1, name: "" },
+    { id: 2, name: "" },
+  ]);
+  const [nextId, setNextId] = useState(3);
+
+  const tipRate = customTip !== "" ? toNumber(customTip) : tipPercent;
+
+  const billCents = Math.round(toNumber(bill) * 100);
+  const taxCents = Math.round((billCents * toNumber(taxPercent)) / 100);
+  const tipCents = Math.round((billCents * tipRate) / 100);
+  const totalCents = billCents + taxCents + tipCents;
+  const shares = people.length > 0 ? splitCents(totalCents, people.length) : [];
+
+  const addPerson = () => {
+    setPeople([...people, { id: nextId, name: "" }]);
+    setNextId(nextId + 1);
+  };
+
+  const removePerson = (id: number) =>
+    setPeople(people.filter((p) => p.id !== id));
+
+  const renamePerson = (id: number, name: string) =>
+    setPeople(people.map((p) => (p.id === id ? { ...p, name } : p)));
+
+  const reset = () => {
+    setBill("");
+    setTaxPercent("");
+    setTipPercent(18);
+    setCustomTip("");
+    setPeople([
+      { id: 1, name: "" },
+      { id: 2, name: "" },
+    ]);
+    setNextId(3);
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <main>
+      <header>
+        <h1>Bill Splitter</h1>
+        <p>Enter the bill, pick a tip, and see what everyone owes.</p>
+      </header>
+
+      <section className="card">
+        <h2>Bill</h2>
+        <div className="row">
+          <label>
+            Bill amount
+            <div className="money">
+              <span>$</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={bill}
+                onChange={(e) => setBill(e.target.value)}
+              />
+            </div>
+          </label>
+          <label>
+            Tax (%)
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              placeholder="0"
+              value={taxPercent}
+              onChange={(e) => setTaxPercent(e.target.value)}
             />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </label>
         </div>
-      </main>
-    </div>
+
+        <div className="field">
+          <span>Tip</span>
+          <div className="chips" role="group" aria-label="Tip percentage">
+            {TIP_PRESETS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={customTip === "" && tipPercent === p ? "active" : ""}
+                onClick={() => {
+                  setTipPercent(p);
+                  setCustomTip("");
+                }}
+              >
+                {p}%
+              </button>
+            ))}
+          </div>
+        </div>
+        <label>
+          Custom tip (%)
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.5"
+            placeholder="Optional"
+            value={customTip}
+            onChange={(e) => setCustomTip(e.target.value)}
+          />
+        </label>
+      </section>
+
+      <section className="card">
+        <h2>People ({people.length})</h2>
+        {people.length === 0 && (
+          <p className="empty">Add at least one person to split the bill.</p>
+        )}
+        {people.map((person, i) => (
+          <div className="person" key={person.id}>
+            <input
+              type="text"
+              placeholder={`Person ${i + 1}`}
+              value={person.name}
+              onChange={(e) => renamePerson(person.id, e.target.value)}
+              aria-label={`Name of person ${i + 1}`}
+            />
+            <button
+              type="button"
+              className="icon"
+              onClick={() => removePerson(person.id)}
+              aria-label={`Remove person ${i + 1}`}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        <button type="button" className="primary" onClick={addPerson}>
+          + Add person
+        </button>
+      </section>
+
+      <section className="card">
+        <h2>Summary</h2>
+        <div className="summary">
+          <div>
+            <span>Bill</span>
+            <span>{fmt(billCents)}</span>
+          </div>
+          <div>
+            <span>Tax ({toNumber(taxPercent)}%)</span>
+            <span>{fmt(taxCents)}</span>
+          </div>
+          <div>
+            <span>Tip ({tipRate}%)</span>
+            <span>{fmt(tipCents)}</span>
+          </div>
+          <div className="total">
+            <span>Total</span>
+            <span>{fmt(totalCents)}</span>
+          </div>
+        </div>
+
+        {people.length > 0 && (
+          <>
+            <ul className="shares">
+              {people.map((person, i) => (
+                <li key={person.id}>
+                  <span>{person.name.trim() || `Person ${i + 1}`}</span>
+                  <strong>{fmt(shares[i])}</strong>
+                </li>
+              ))}
+            </ul>
+            {new Set(shares).size > 1 && (
+              <p className="note">
+                Shares differ by a cent so the total adds up exactly.
+              </p>
+            )}
+          </>
+        )}
+
+        <button type="button" onClick={reset}>
+          Start over
+        </button>
+      </section>
+    </main>
   );
 }
